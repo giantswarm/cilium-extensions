@@ -7,12 +7,12 @@ tests:
       - hasDocuments:
           count: 0
 
-  - it: renders one CiliumNodeConfig per size
+  - it: renders one CiliumNodeConfig per size and the fallback
     set:
       ipam.nodeConfigs.enabled: true
     asserts:
       - hasDocuments:
-          count: 4
+          count: 5
       - isKind:
           of: CiliumNodeConfig
       - equal:
@@ -92,7 +92,7 @@ tests:
           preAllocate: 32
     asserts:
       - hasDocuments:
-          count: 5
+          count: 6
   - it: renders an added size
     set:
       ipam.nodeConfigs.enabled: true
@@ -119,7 +119,7 @@ tests:
         "4": null
     asserts:
       - hasDocuments:
-          count: 3
+          count: 4
   - it: selects on another node label
     set:
       ipam.nodeConfigs.enabled: true
@@ -145,3 +145,65 @@ tests:
       - equal:
           path: spec.defaults.ipam-min-allocate
           value: "112"
+
+  - it: renders the fallback for nodes no size matches
+    set:
+      ipam.nodeConfigs.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: ipam-fallback
+    asserts:
+      - equal:
+          path: spec.nodeSelector
+          value:
+            matchExpressions:
+              - key: karpenter.k8s.aws/instance-cpu
+                operator: NotIn
+                values: ["16", "32", "4", "8"]
+      - equal:
+          path: spec.defaults
+          value:
+            ipam-min-allocate: "48"
+            ipam-pre-allocate: "16"
+
+  - it: leaves added and removed sizes out of the fallback
+    set:
+      ipam.nodeConfigs.enabled: true
+      ipam.nodeConfigs.nodeLabel: example.com/vcpu
+      ipam.nodeConfigs.sizes:
+        "4": null
+        "48":
+          minAllocate: 320
+          preAllocate: 32
+      ipam.nodeConfigs.fallback.minAllocate: 64
+    documentSelector:
+      path: metadata.name
+      value: ipam-fallback
+    asserts:
+      - equal:
+          path: spec.nodeSelector.matchExpressions[0]
+          value:
+            key: example.com/vcpu
+            operator: NotIn
+            values: ["16", "32", "48", "8"]
+      - equal:
+          path: spec.defaults.ipam-min-allocate
+          value: "64"
+
+  - it: renders no fallback when it is disabled
+    set:
+      ipam.nodeConfigs.enabled: true
+      ipam.nodeConfigs.fallback.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 4
+
+  - it: rejects a minAllocate of 0
+    set:
+      ipam.nodeConfigs.enabled: true
+      ipam.nodeConfigs.sizes:
+        "16":
+          minAllocate: 0
+          preAllocate: 16
+    asserts:
+      - failedTemplate: {}

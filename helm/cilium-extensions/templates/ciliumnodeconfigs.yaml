@@ -16,4 +16,28 @@ spec:
     ipam-min-allocate: {{ $size.minAllocate | int | toString | quote }}
     ipam-pre-allocate: {{ $size.preAllocate | int | toString | quote }}
 {{- end }}
+{{- with .Values.ipam.nodeConfigs.fallback }}
+{{- if .enabled }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNodeConfig
+metadata:
+  name: ipam-fallback
+  namespace: kube-system
+  labels:
+    {{- include "labels.common" $ | nindent 4 }}
+spec:
+  nodeSelector:
+    matchExpressions:
+      - key: {{ $.Values.ipam.nodeConfigs.nodeLabel | quote }}
+        operator: NotIn
+        values:
+          {{- range $cpu, $_ := $.Values.ipam.nodeConfigs.sizes }}
+          - {{ $cpu | quote }}
+          {{- end }}
+  defaults:
+    ipam-min-allocate: {{ .minAllocate | int | toString | quote }}
+    ipam-pre-allocate: {{ .preAllocate | int | toString | quote }}
+{{- end }}
+{{- end }}
 {{- end }}

@@ -15,7 +15,8 @@ registry:
 # A new node starts with a single /28 prefix when prefix delegation is on, so
 # the first pods on it fail with "all CIDR ranges are exhausted" until the
 # operator allocates more. min-allocate gives a node of that size the IPs of the
-# pods it runs at once. Sizes not in the table keep Cilium's defaults.
+# pods it runs at once. Nodes without the label or with a size not in the table
+# get the fallback.
 # Context: https://github.com/giantswarm/roadmap/issues/4435
 ipam:
   nodeConfigs:
@@ -33,7 +34,7 @@ ipam:
     # the p95 of pods with a pod IP per node of that size, and 32 vCPU is
     # capped by maxPods. 16 vCPU at 96/16 is the size tested in roadmap#4433
     # and roadmap#4435.
-    sizes:  # @schema skipProperties: true; additionalProperties: false; patternProperties: {"^[0-9]+$": {"type": "object", "additionalProperties": false, "required": ["minAllocate", "preAllocate"], "properties": {"minAllocate": {"type": "integer", "minimum": 0}, "preAllocate": {"type": "integer", "minimum": 0}}}}
+    sizes:  # @schema skipProperties: true; additionalProperties: false; patternProperties: {"^[0-9]+$": {"type": "object", "additionalProperties": false, "required": ["minAllocate", "preAllocate"], "properties": {"minAllocate": {"type": "integer", "minimum": 16}, "preAllocate": {"type": "integer", "minimum": 0}}}}
       "4":
         minAllocate: 48
         preAllocate: 16
@@ -46,3 +47,13 @@ ipam:
       "32":
         minAllocate: 112
         preAllocate: 16
+    # -- CiliumNodeConfig for the nodes no size matches: nodes without the
+    # node label, such as EKS managed node group nodes, and vCPU counts not in
+    # sizes. Without it they keep Cilium's defaults, a single /28 per node.
+    fallback:
+      # -- Render the fallback CiliumNodeConfig.
+      enabled: true
+      # -- IPs a node gets when it starts, the 4 vCPU size by default.
+      minAllocate: 48  # @schema minimum: 16
+      # -- Free IPs the operator keeps on the node after that.
+      preAllocate: 16  # @schema minimum: 0

@@ -82,6 +82,27 @@
                             "type": "boolean",
                             "description": "Render the CiliumNodeConfigs. Only for Cilium in ENI mode with nodes Karpenter labels with their vCPU count (EKS). The CiliumNodeConfig CRD has to exist, so install this chart after Cilium."
                         },
+                        "fallback": {
+                            "type": "object",
+                            "description": "CiliumNodeConfig for the nodes no size matches: nodes without the node label, such as EKS managed node group nodes, and vCPU counts not in sizes. Without it they keep Cilium's defaults, a single /28 per node.",
+                            "additionalProperties": false,
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "Render the fallback CiliumNodeConfig."
+                                },
+                                "minAllocate": {
+                                    "type": "integer",
+                                    "description": "IPs a node gets when it starts, the 4 vCPU size by default.",
+                                    "minimum": 16
+                                },
+                                "preAllocate": {
+                                    "type": "integer",
+                                    "description": "Free IPs the operator keeps on the node after that.",
+                                    "minimum": 0
+                                }
+                            }
+                        },
                         "nodeLabel": {
                             "type": "string",
                             "description": "Node label the sizes are selected on: the node's vCPU count."
@@ -101,7 +122,7 @@
                                     "properties": {
                                         "minAllocate": {
                                             "type": "integer",
-                                            "minimum": 0
+                                            "minimum": 16
                                         },
                                         "preAllocate": {
                                             "type": "integer",
